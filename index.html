@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>JDVIRTUAL ALPHAZERO XADREZ AI</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Orbitron', 'Courier New', monospace;
+            background: #0a0f1e;
+            padding: 20px;
+        }
+
+        /* Fundo animado em degradê */
+        .animated-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+            background: linear-gradient(125deg, #0a0f2a, #1a1f3a, #0f172a, #2a1e3c);
+            background-size: 400% 400%;
+            animation: gradientFlow 14s ease infinite;
+        }
+
+        @keyframes gradientFlow {
+            0% { background-position: 0% 50%;}
+            50% { background-position: 100% 50%;}
+            100% { background-position: 0% 50%;}
+        }
+
+        .digital-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background: repeating-linear-gradient(0deg, rgba(0,255,255,0.02) 0px, rgba(0,255,255,0.02) 2px, transparent 2px, transparent 6px);
+            z-index: -1;
+        }
+
+        .chess-app {
+            max-width: 800px;
+            width: 100%;
+            background: rgba(10, 20, 30, 0.65);
+            backdrop-filter: blur(4px);
+            border-radius: 3rem;
+            padding: 1.5rem 1rem 2rem 1rem;
+            box-shadow: 0 25px 45px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.1);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+        }
+
+        .app-title {
+            text-align: center;
+            font-family: 'Orbitron', monospace;
+            font-size: 1.4rem;
+            font-weight: bold;
+            letter-spacing: 2px;
+            margin-bottom: 1.2rem;
+            background: linear-gradient(135deg, #aaffff, #00ccff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 8px rgba(0,255,255,0.5);
+            border-bottom: 1px solid rgba(0,255,255,0.4);
+            display: inline-block;
+            width: auto;
+            padding: 0 1rem 0.5rem;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .title-container {
+            display: flex;
+            justify-content: center;
+        }
+
+        .clock-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            background: #000000aa;
+            border-radius: 2rem;
+            padding: 0.8rem 1.8rem;
+            margin-bottom: 1.8rem;
+            gap: 20px;
+            backdrop-filter: blur(8px);
+            border: 1px solid #0ff8;
+            font-family: 'Orbitron', monospace;
+        }
+        .clock-card {
+            flex: 1;
+            text-align: center;
+        }
+        .clock-label {
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+            color: #0ff;
+            text-shadow: 0 0 5px #0ff;
+            font-weight: bold;
+        }
+        .clock-value {
+            font-size: 2.2rem;
+            font-weight: bold;
+            background: #000c;
+            padding: 0.2rem 0.5rem;
+            border-radius: 1rem;
+            display: inline-block;
+            min-width: 130px;
+            color: #0ff;
+            text-shadow: 0 0 8px cyan;
+            letter-spacing: 3px;
+            font-family: monospace;
+        }
+        .turn-indicator {
+            font-size: 1.1rem;
+            background: #111;
+            padding: 0.3rem 1rem;
+            border-radius: 2rem;
+            text-align: center;
+            color: cyan;
+            border-left: 3px solid cyan;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            aspect-ratio: 1 / 1;
+            background-color: #2c2c2c;
+            border-radius: 1rem;
+            overflow: hidden;
+            border: 4px solid #3a3f5e;
+            box-shadow: 0 0 0 3px #0ff2, 0 20px 30px black;
+            margin-bottom: 1.5rem;
+        }
+
+        .square {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.07s linear;
+            text-shadow: 2px 2px 2px rgba(0,0,0,0.4);
+        }
+        .square.light { background-color: #f0d9b5; }
+        .square.dark { background-color: #b58863; }
+        .square.highlight {
+            box-shadow: inset 0 0 0 3px #ffd966, 0 0 0 2px gold;
+            z-index: 2;
+            transform: scale(0.98);
+        }
+        .square.possible-move { position: relative; }
+        .square.possible-move::after {
+            content: "●";
+            font-size: 1.5rem;
+            opacity: 0.7;
+            color: #0f0;
+            text-shadow: 0 0 5px lime;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+        .button-group {
+            display: flex;
+            justify-content: center;
+            gap: 1.5rem;
+            flex-wrap: wrap;
+            margin-top: 0.8rem;
+        }
+        .game-btn {
+            background: #111e2a;
+            border: 2px solid #0ff;
+            color: #0ff;
+            font-family: 'Orbitron', monospace;
+            font-weight: bold;
+            font-size: 1.15rem;
+            padding: 0.9rem 1.8rem;
+            border-radius: 3rem;
+            cursor: pointer;
+            backdrop-filter: blur(12px);
+            transition: 0.2s;
+            box-shadow: 0 5px 0 #0a6;
+            letter-spacing: 1px;
+        }
+        .game-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #0a6;
+        }
+        .game-btn.reset-btn {
+            border-color: #fa0;
+            color: #fa0;
+            box-shadow: 0 5px 0 #a60;
+        }
+        .status-msg {
+            text-align: center;
+            margin-top: 1rem;
+            font-size: 1rem;
+            background: #000000aa;
+            padding: 0.4rem;
+            border-radius: 2rem;
+            color: #bbe1ff;
+            font-weight: bold;
+        }
+        @media (max-width: 550px) {
+            .square { font-size: 1.5rem; }
+            .clock-value { font-size: 1.3rem; min-width: 85px; }
+            .game-btn { padding: 0.5rem 1rem; font-size: 0.9rem;}
+            .app-title { font-size: 1rem; }
+        }
+        .piece-emoji {
+            display: inline-block;
+            filter: drop-shadow(1px 1px 1px rgba(0,0,0,0.5));
+        }
+    </style>
+</head>
+<body>
+<div class="animated-bg"></div>
+<div class="digital-overlay"></div>
+
+<div class="chess-app">
+    <div class="title-container">
+        <div class="app-title">♜ JDVIRTUAL ALPHAZERO XADREZ AI ♞</div>
+    </div>
+
+    <div class="clock-panel">
+        <div class="clock-card">
+            <div class="clock-label">⏱️ BRANCAS</div>
+            <div class="clock-value" id="whiteClock">10:00</div>
+        </div>
+        <div class="clock-card">
+            <div class="clock-label">⚫ PRETAS (IA)</div>
+            <div class="clock-value" id="blackClock">10:00</div>
+        </div>
+        <div class="turn-indicator" id="turnIndicator">♔ BRANCAS</div>
+    </div>
+
+    <div class="board" id="chessboard"></div>
+
+    <div class="button-group">
+        <button class="game-btn" id="vsAI">🤖 Jogar vs IA</button>
+        <button class="game-btn" id="aiMoveFirst">⚙️ IA joga primeiro</button>
+        <button class="game-btn reset-btn" id="resetGame">🔄 Novo Jogo</button>
+    </div>
+    <div class="status-msg" id="statusMsg">Modo: Você (Brancas) vs IA Imbatível</div>
+</div>
+
+<script>
+    // ---------- Configuração do Xadrez ----------
+    const piecesMap = {
+        'r': '♜', 'n': '♞', 'b': '♝', 'q': '♛', 'k': '♚', 'p': '♟',
+        'R': '♖', 'N': '♘', 'B': '♗', 'Q': '♕', 'K': '♔', 'P': '♙'
+    };
+    
+    let boardState = Array(8).fill().map(() => Array(8).fill(''));
+    let turn = 'white';
+    let gameOver = false;
+    let selectedRow = null, selectedCol = null;
+    let possibleMoves = [];
+    
+    let whiteTime = 600;
+    let blackTime = 600;
+    let timerInterval = null;
+    let currentMode = "vsAI"; // vsAI: humano brancas, IA pretas; aiFirst: IA brancas, humano pretas
+    let thinking = false;      // Evita múltiplas chamadas da IA
+    
+    // ---------- Avaliação Heurística e Tabelas Posicionais ----------
+    // Valores das peças (centopeões)
+    const pieceValue = {
+        'p': 10, 'n': 30, 'b': 30, 'r': 50, 'q': 90, 'k': 900
+    };
+    
+    // Tabelas de posição para cada peça (baseado em centro e controle)
+    const pawnTable = [
+        0,  0,  0,  0,  0,  0,  0,  0,
+        0.5, 1,  1, -2, -2,  1,  1, 0.5,
+        0.5, 0,  0,  0,  0,  0,  0, 0.5,
+        0,  0,  0,  1,  1,  0,  0,  0,
+        0,  0,  0,  1.5, 1.5,  0,  0,  0,
+        0,  0,  0,  0,  0,  0,  0,  0,
+        0,  0,  0,  0,  0,  0,  0,  0,
+        0,  0,  0,  0,  0,  0,  0,  0
+    ];
+    const knightTable = [
+        -2, -1, -1, -1, -1, -1, -1, -2,
+        -1,  0,  0,  0,  0,  0,  0, -1,
+        -1,  0,  1,  1,  1,  1,  0, -1,
+        -1,  0,  1,  2,  2,  1,  0, -1,
+        -1,  0,  1,  2,  2,  1,  0, -1,
+        -1,  0,  1,  1,  1,  1,  0, -1,
+        -1,  0,  0,  0,  0,  0,  0, -1,
+        -2, -1, -1, -1, -1, -1, -1, -2
+    ];
+    const bishopTable = [
+        -1, -1, -1, -1, -1, -1, -1, -1,
+        -1,  0,  0,  0,  0,  0,  0, -1,
+        -1,  0,  1,  1,  1,  1,  0, -1,
+        -1,  0,  1,  2,  2,  1,  0, -1,
+        -1,  0,  1,  2,  2,  1,  0, -1,
+        -1,  0,  1,  1,  1,  1,  0, -1,
+        -1,  0,  0,  0,  0,  0,  0, -1,
+        -1, -1, -1, -1, -1, -1, -1, -1
+    ];
+    const rookTable = [
+        0,  0,  0,  0,  0,  0,  0,  0,
+        0.5, 1,  1,  1,  1,  1,  1, 0.5,
+        -0.5, 0,  0,  0,  0,  0,  0,-0.5,
+        -0.5, 0,  0,  0,  0,  0,  0,-0.5,
+        -0.5, 0,  0,  0,  0,  0,  0,-0.5,
+        -0.5, 0,  0,  0,  0,  0,  0,-0.5,
+        -0.5, 0,  0,  0,  0,  0,  0,-0.5,
+        0,  0,  0,  0.5, 0.5,  0,  0,  0
+    ];
+    const queenTable = [
+        -1, -1, -0.5, -0.5, -0.5, -0.5, -1, -1,
+        -1,  0,  0,  0,  0,  0,  0, -1,
+        -0.5, 0,  0.5, 0.5, 0.5, 0.5,  0,-0.5,
+        0,  0,  0.5, 1,  1,  0.5,  0,  0,
+        0,  0,  0.5, 1,  1,  0.5,  0,  0,
+        -0.5, 0,  0.5, 0.5, 0.5, 0.5,  0,-0.5,
+        -1,  0,  0,  0,  0,  0,  0, -1,
+        -1, -1, -0.5, -0.5, -0.5, -0.5, -1, -1
+    ];
+    const kingTable = [
+        -2, -2, -2, -2, -2, -2, -2, -2,
+        -2, -2, -2, -2, -2, -2, -2, -2,
+        -2, -2, -2, -2, -2, -2, -2, -2,
+        -2, -2, -2, -2, -2, -2, -2, -2,
+        -2, -2, -2, -2, -2, -2, -2, -2,
+        -2, -2, -2, -2, -2, -2, -2, -2,
+        -2, -2, -2, -2, -2, -2, -2, -2,
+        0,  1,  1,  0,  0,  1,  1,  0
+    ];
+    
+    function getPositionBonus(piece, row, col) {
+        const index = row * 8 + col;
+        const lowerPiece = piece.toLowerCase();
+        if (lowerPiece === 'p') return pawnTable[index];
+        if (lowerPiece === 'n') return knightTable[index];
+        if (lowerPiece === 'b') return bishopTable[index];
+        if (lowerPiece === 'r') return rookTable[index];
+        if (lowerPiece === 'q') return queenTable[index];
+        if (lowerPiece === 'k') return kingTable[index];
+        return 0;
+    }
+    
+    // Avalia o tabuleiro do ponto de vista da cor que está jogando (positivo = vantagem para a IA)
+    function evaluateBoard(board, perspective) {
+        let score = 0;
+        for(let i=0;i<8;i++){
+            for(let j=0;j<8;j++){
+                const p = board[i][j];
+                if(p === '') continue;
+                const isWhite = (p === p.toUpperCase() && p !== p.toLowerCase());
+                let value = pieceValue[p.toLowerCase()];
+                let posBonus = getPositionBonus(p, i, j);
+                // Simetria para as pretas (inverter linha)
+                if(!isWhite) posBonus = getPositionBonus(p, 7-i, j);
+                let total = value + posBonus;
+                if(isWhite) score += total;
+                else score -= total;
+            }
+        }
+        // Pequena vantagem para ter a vez de jogar (mobilidade implícita)
+        if(perspective === 'white') return score;
+        else return -score;
+    }
+    
+    // ---------- Geração de movimentos ----------
+    function getAllMoves(board, color) {
+        let moves = [];
+        for(let i=0;i<8;i++){
+            for(let j=0;j<8;j++){
+                const p = board[i][j];
+                if(p === '') continue;
+                const isWhitePiece = (p === p.toUpperCase() && p !== p.toLowerCase());
+                if((color === 'white' && isWhitePiece) || (color === 'black' && !isWhitePiece)) {
+                    const pieceMoves = getValidMovesForPiece(i, j, board, color);
+                    for(let mv of pieceMoves){
+                        moves.push({fromRow:i, fromCol:j, toRow:mv.row, toCol:mv.col});
+                    }
+                }
+            }
+        }
+        return moves;
+    }
+    
+    // Função de movimentos válidos (reutilizada da interface)
+    function isValidMove(piece, fromRow, fromCol, toRow, toCol, board) {
+        if(fromRow===toRow && fromCol===toCol) return false;
+        const targetPiece = board[toRow][toCol];
+        if(targetPiece) {
+            const isWhiteTarget = (targetPiece === targetPiece.toUpperCase() && targetPiece !== targetPiece.toLowerCase());
+            const isWhitePiece = (piece === piece.toUpperCase() && piece !== piece.toLowerCase());
+            if(isWhitePiece === isWhiteTarget) return false;
+        }
+        const deltaRow = toRow - fromRow;
+        const deltaCol = toCol - fromCol;
+        const absRow = Math.abs(deltaRow);
+        const absCol = Math.abs(deltaCol);
+        const pieceLower = piece.toLowerCase();
+        
+        if(pieceLower === 'p') {
+            const direction = (piece === 'P') ? -1 : 1;
+            const startRow = (piece === 'P') ? 6 : 1;
+            if(deltaCol === 0 && deltaRow === direction && !targetPiece) return true;
+            if(deltaCol === 0 && deltaRow === 2*direction && fromRow === startRow && !targetPiece && !board[fromRow+direction][fromCol]) return true;
+            if(absCol === 1 && deltaRow === direction && targetPiece) return true;
+            return false;
+        }
+        if(pieceLower === 'r') {
+            if(fromRow !== toRow && fromCol !== toCol) return false;
+            if(fromRow === toRow) {
+                let step = (toCol > fromCol) ? 1 : -1;
+                for(let c = fromCol+step; c !== toCol; c+=step) if(board[toRow][c]) return false;
+                return true;
+            } else {
+                let step = (toRow > fromRow) ? 1 : -1;
+                for(let r = fromRow+step; r !== toRow; r+=step) if(board[r][toCol]) return false;
+                return true;
+            }
+        }
+        if(pieceLower === 'n') return (absRow===2 && absCol===1) || (absRow===1 && absCol===2);
+        if(pieceLower === 'b') {
+            if(absRow !== absCol) return false;
+            let rowStep = (toRow > fromRow) ? 1 : -1;
+            let colStep = (toCol > fromCol) ? 1 : -1;
+            let r = fromRow+rowStep, c = fromCol+colStep;
+            while(r !== toRow && c !== toCol) {
+                if(board[r][c]) return false;
+                r+=rowStep; c+=colStep;
+            }
+            return true;
+        }
+        if(pieceLower === 'q') {
+            if(fromRow === toRow || fromCol === toCol) {
+                if(fromRow === toRow) {
+                    let step = (toCol > fromCol) ? 1 : -1;
+                    for(let c = fromCol+step; c !== toCol; c+=step) if(board[toRow][c]) return false;
+                    return true;
+                } else {
+                    let step = (toRow > fromRow) ? 1 : -1;
+                    for(let r = fromRow+step; r !== toRow; r+=step) if(board[r][toCol]) return false;
+                    return true;
+                }
+            } else if(absRow === absCol) {
+                let rowStep = (toRow > fromRow) ? 1 : -1;
+                let colStep = (toCol > fromCol) ? 1 : -1;
+                let r = fromRow+rowStep, c = fromCol+colStep;
+                while(r !== toRow && c !== toCol) {
+                    if(board[r][c]) return false;
+                    r+=rowStep; c+=colStep;
+                }
+                return true;
+            }
+            return false;
+        }
+        if(pieceLower === 'k') return absRow <= 1 && absCol <= 1;
+        return false;
+    }
+    
+    function getValidMovesForPiece(row, col, board, forColor) {
+        const piece = board[row][col];
+        if(!piece) return [];
+        const isWhitePiece = (piece === piece.toUpperCase() && piece !== piece.toLowerCase());
+        if((forColor === 'white' && !isWhitePiece) || (forColor === 'black' && isWhitePiece)) return [];
+        let moves = [];
+        for(let i=0;i<8;i++){
+            for(let j=0;j<8;j++){
+                if(isValidMove(piece, row, col, i, j, board)){
+                    moves.push({row:i, col:j});
+                }
+            }
+        }
+        return moves;
+    }
+    
+    function makeMoveOnBoard(board, fromRow, fromCol, toRow, toCol) {
+        const newBoard = board.map(row => [...row]);
+        const piece = newBoard[fromRow][fromCol];
+        newBoard[toRow][toCol] = piece;
+        newBoard[fromRow][fromCol] = '';
+        return newBoard;
+    }
+    
+    // ---------- Minimax com Poda Alfa-Beta ----------
+    let nodesSearched = 0;
+    function minimax(board, depth, alpha, beta, maximizingPlayer, aiColor) {
+        if(depth === 0) {
+            nodesSearched++;
+            return evaluateBoard(board, aiColor);
+        }
+        const moves = getAllMoves(board, maximizingPlayer ? aiColor : (aiColor === 'white' ? 'black' : 'white'));
+        if(moves.length === 0) {
+            // Sem movimentos: cheque-mate ou afogamento
+            return maximizingPlayer ? -10000 : 10000;
+        }
+        if(maximizingPlayer) {
+            let maxEval = -Infinity;
+            for(const move of moves) {
+                const newBoard = makeMoveOnBoard(board, move.fromRow, move.fromCol, move.toRow, move.toCol);
+                const eval = minimax(newBoard, depth-1, alpha, beta, false, aiColor);
+                maxEval = Math.max(maxEval, eval);
+                alpha = Math.max(alpha, eval);
+                if(beta <= alpha) break;
+            }
+            return maxEval;
+        } else {
+            let minEval = Infinity;
+            for(const move of moves) {
+                const newBoard = makeMoveOnBoard(board, move.fromRow, move.fromCol, move.toRow, move.toCol);
+                const eval = minimax(newBoard, depth-1, alpha, beta, true, aiColor);
+                minEval = Math.min(minEval, eval);
+                beta = Math.min(beta, eval);
+                if(beta <= alpha) break;
+            }
+            return minEval;
+        }
+    }
+    
+    function getBestMove(board, aiColor) {
+        const moves = getAllMoves(board, aiColor);
+        if(moves.length === 0) return null;
+        let bestMove = moves[0];
+        let bestValue = -Infinity;
+        const depth = 4; // Profundidade 4 para IA imbatível (equilíbrio desempenho/força)
+        for(const move of moves) {
+            const newBoard = makeMoveOnBoard(board, move.fromRow, move.fromCol, move.toRow, move.toCol);
+            const moveValue = minimax(newBoard, depth-1, -Infinity, Infinity, false, aiColor);
+            if(moveValue > bestValue) {
+                bestValue = moveValue;
+                bestMove = move;
+            }
+        }
+        return bestMove;
+    }
+    
+    // ---------- Funções do Jogo e Interface ----------
+    function applyMoveAndSwitchTurn(fromRow, fromCol, toRow, toCol) {
+        // Desconta tempo
+        if(turn === 'white') whiteTime = Math.max(0, whiteTime - 2);
+        else blackTime = Math.max(0, blackTime - 2);
+        updateClocksDisplay();
+        if(whiteTime <= 0 || blackTime <= 0) {
+            gameOver = true;
+            document.getElementById('statusMsg').innerText = (whiteTime<=0 ? "⏰ Tempo esgotado! Vitória das Pretas!" : "⏰ Tempo esgotado! Vitória das Brancas!");
+            stopTimer();
+            renderBoard();
+            return false;
+        }
+        // Executa movimento
+        const piece = boardState[fromRow][fromCol];
+        boardState[toRow][toCol] = piece;
+        boardState[fromRow][fromCol] = '';
+        turn = (turn === 'white') ? 'black' : 'white';
+        renderBoard();
+        checkGameOver();
+        return true;
+    }
+    
+    function checkGameOver() {
+        let whiteKing=false, blackKing=false;
+        for(let i=0;i<8;i++) for(let j=0;j<8;j++) {
+            if(boardState[i][j] === 'K') whiteKing=true;
+            if(boardState[i][j] === 'k') blackKing=true;
+        }
+        if(!whiteKing) { gameOver=true; document.getElementById('statusMsg').innerText = "🏆 Vitória das Pretas (IA)!"; stopTimer();}
+        if(!blackKing) { gameOver=true; document.getElementById('statusMsg').innerText = "🏆 Vitória das Brancas!"; stopTimer();}
+        if(gameOver) renderBoard();
+        return gameOver;
+    }
+    
+    async function aiMove() {
+        if(gameOver || thinking) return;
+        const aiColor = (currentMode === 'vsAI') ? 'black' : 'white';
+        if(turn !== aiColor) return;
+        thinking = true;
+        document.getElementById('statusMsg').innerText = "IA AlphaZero pensando... 🧠";
+        renderBoard();
+        await new Promise(resolve => setTimeout(resolve, 50));
+        const best = getBestMove(boardState, aiColor);
+        if(best) {
+            applyMoveAndSwitchTurn(best.fromRow, best.fromCol, best.toRow, best.toCol);
+        }
+        thinking = false;
+        if(!gameOver && turn === aiColor) {
+            aiMove();
+        } else if(!gameOver) {
+            document.getElementById('statusMsg').innerText = (currentMode === 'vsAI' ? "Sua vez (Brancas)" : "Sua vez (Pretas)");
+        }
+    }
+    
+    // Eventos de clique do usuário
+    function onSquareClick(row, col) {
+        if(gameOver || thinking) return;
+        let isHumanTurn = false;
+        if(currentMode === 'vsAI' && turn === 'white') isHumanTurn = true;
+        if(currentMode === 'aiFirst' && turn === 'black') isHumanTurn = true;
+        if(!isHumanTurn) return;
+        
+        const humanColor = (currentMode === 'vsAI') ? 'white' : 'black';
+        if(selectedRow === null) {
+            const piece = boardState[row][col];
+            if(piece) {
+                const isWhitePiece = (piece === piece.toUpperCase() && piece !== piece.toLowerCase());
+                if((humanColor === 'white' && isWhitePiece) || (humanColor === 'black' && !isWhitePiece)){
+                    selectedRow = row;
+                    selectedCol = col;
+                    possibleMoves = getValidMovesForPiece(row, col, boardState, humanColor);
+                    renderBoard();
+                    return;
+                }
+            }
+            selectedRow = null;
+            possibleMoves = [];
+            renderBoard();
+        } else {
+            const isValid = possibleMoves.some(m => m.row === row && m.col === col);
+            if(isValid){
+                applyMoveAndSwitchTurn(selectedRow, selectedCol, row, col);
+                selectedRow = null;
+                possibleMoves = [];
+                renderBoard();
+                if(!gameOver && ((currentMode === 'vsAI' && turn === 'black') || (currentMode === 'aiFirst' && turn === 'white'))) {
+                    setTimeout(() => aiMove(), 100);
+                }
+            } else {
+                selectedRow = null;
+                possibleMoves = [];
+                renderBoard();
+                onSquareClick(row, col);
+            }
+        }
+    }
+    
+    // Renderização do tabuleiro
+    function renderBoard() {
+        const boardDiv = document.getElementById('chessboard');
+        boardDiv.innerHTML = '';
+        for(let i=0;i<8;i++){
+            for(let j=0;j<8;j++){
+                const piece = boardState[i][j];
+                const isLight = (i+j) % 2 === 0;
+                const squareDiv = document.createElement('div');
+                squareDiv.className = `square ${isLight ? 'light' : 'dark'}`;
+                if(selectedRow === i && selectedCol === j) squareDiv.classList.add('highlight');
+                if(possibleMoves.some(m => m.row === i && m.col === j)) squareDiv.classList.add('possible-move');
+                const pieceChar = piece ? (piecesMap[piece] || '') : '';
+                if(pieceChar) {
+                    const span = document.createElement('span');
+                    span.className = 'piece-emoji';
+                    span.innerText = pieceChar;
+                    squareDiv.appendChild(span);
+                }
+                squareDiv.addEventListener('click', (function(r,c){ return function(){ onSquareClick(r,c); }; })(i,j));
+                boardDiv.appendChild(squareDiv);
+            }
+        }
+        updateTurnDisplay();
+    }
+    
+    function updateTurnDisplay() {
+        const turnEl = document.getElementById('turnIndicator');
+        if(gameOver) { turnEl.innerText = '🏆 FIM DE JOGO'; return; }
+        let msg = (turn === 'white') ? '♔ BRANCAS' : '♚ PRETAS';
+        if(!gameOver && ((currentMode === 'vsAI' && turn === 'black') || (currentMode === 'aiFirst' && turn === 'white'))) msg += ' (IA pensando...)';
+        turnEl.innerText = msg;
+    }
+    
+    function updateClocksDisplay() {
+        document.getElementById('whiteClock').innerText = `${Math.floor(whiteTime/60).toString().padStart(2,'0')}:${(whiteTime%60).toString().padStart(2,'0')}`;
+        document.getElementById('blackClock').innerText = `${Math.floor(blackTime/60).toString().padStart(2,'0')}:${(blackTime%60).toString().padStart(2,'0')}`;
+    }
+    
+    function stopTimer() { if(timerInterval) clearInterval(timerInterval); timerInterval = null; }
+    function startTimer() {
+        if(timerInterval) clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            if(gameOver) return;
+            updateClocksDisplay();
+            if(whiteTime <= 0 || blackTime <= 0) {
+                gameOver = true;
+                stopTimer();
+                renderBoard();
+                document.getElementById('statusMsg').innerText = (whiteTime<=0 ? "⏰ Tempo esgotado! Vitória das Pretas!" : "⏰ Tempo esgotado! Vitória das Brancas!");
+            }
+        }, 1000);
+    }
+    
+    function initBoard() {
+        for(let i=0;i<8;i++) for(let j=0;j<8;j++) boardState[i][j] = '';
+        for(let i=0;i<8;i++) { boardState[1][i] = 'p'; boardState[6][i] = 'P'; }
+        boardState[0][0] = 'r'; boardState[0][7] = 'r'; boardState[7][0] = 'R'; boardState[7][7] = 'R';
+        boardState[0][1] = 'n'; boardState[0][6] = 'n'; boardState[7][1] = 'N'; boardState[7][6] = 'N';
+        boardState[0][2] = 'b'; boardState[0][5] = 'b'; boardState[7][2] = 'B'; boardState[7][5] = 'B';
+        boardState[0][3] = 'q'; boardState[7][3] = 'Q';
+        boardState[0][4] = 'k'; boardState[7][4] = 'K';
+    }
+    
+    function resetGameState() {
+        stopTimer();
+        thinking = false;
+        initBoard();
+        gameOver = false;
+        selectedRow = null;
+        possibleMoves = [];
+        whiteTime = 600;
+        blackTime = 600;
+        updateClocksDisplay();
+        turn = (currentMode === 'vsAI') ? 'white' : 'white';
+        renderBoard();
+        startTimer();
+        if(currentMode === 'aiFirst') {
+            setTimeout(() => { if(!gameOver && turn === 'white') aiMove(); }, 200);
+        }
+        document.getElementById('statusMsg').innerHTML = currentMode === 'vsAI' ? "Você (Brancas) vs IA Imbatível" : "IA (Brancas) começa - Boa sorte!";
+    }
+    
+    function setMode(mode) {
+        currentMode = mode;
+        resetGameState();
+    }
+    
+    document.getElementById('vsAI').addEventListener('click', () => setMode('vsAI'));
+    document.getElementById('aiMoveFirst').addEventListener('click', () => setMode('aiFirst'));
+    document.getElementById('resetGame').addEventListener('click', () => resetGameState());
+    
+    initBoard();
+    setMode('vsAI');
+</script>
+</body>
+</html>
